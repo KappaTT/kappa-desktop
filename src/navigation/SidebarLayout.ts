@@ -41,6 +41,7 @@ const SidebarLayout: TSidebarElement[] = [
     Nav('Events', 'Events', '/events'),
     Nav('Brothers', 'Directory', '/directory'),
     Nav('Courses', 'Courses', '/courses'),
+    Nav('Alumni', 'Alumni', '/alumni'),
     Nav('Voting', '')
   ]),
   Header('Attendance', [Nav('Check In', ''), Nav('Request Excuse', '')]),
