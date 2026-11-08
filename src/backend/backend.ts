@@ -64,7 +64,8 @@ export const ENDPOINTS: {
   GET_COURSE_ADVICE: (config: { courseId: string }) => `advice/course/${encodeURIComponent(config.courseId)}`,
   CREATE_ADVICE: () => 'advice',
   UPDATE_ADVICE: (config: { _id: string }) => `advice/${encodeURIComponent(config._id)}`,
-  DELETE_ADVICE: (config: { _id: string }) => `advice/${encodeURIComponent(config._id)}`
+  DELETE_ADVICE: (config: { _id: string }) => `advice/${encodeURIComponent(config._id)}`,
+  GET_ALUMNI: () => 'alumni'
 };
 
 /**
@@ -117,7 +118,8 @@ export const METHODS: {
   GET_COURSE_ADVICE: M_GET,
   CREATE_ADVICE: M_POST,
   UPDATE_ADVICE: M_PATCH,
-  DELETE_ADVICE: M_DELETE
+  DELETE_ADVICE: M_DELETE,
+  GET_ALUMNI: M_GET
 };
 
 export interface TResponse {
