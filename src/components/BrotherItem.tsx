@@ -13,11 +13,14 @@ import {
   getAttendedEvents,
   getExcusedEvents,
   getTypeCounts,
-  isPNM
+  getPointEventsByCategory,
+  getCategoryLongName,
+  isPNM,
+  TPointEvent
 } from '@services/kappaService';
 import { getCurrentTerm, sortCoursesByCode } from '@services/coursesService';
 import { theme } from '@constants';
-import { POINTS_SO, POINTS_JR, POINTS_SR, POINTS_PNM, getClassYear } from '@constants/Points';
+import { POINTS_SO, POINTS_JR, POINTS_SR, POINTS_PNM, TPoints, getClassYear } from '@constants/Points';
 import { TUser } from '@backend/auth';
 import { TEvent } from '@backend/kappa';
 import { isEmpty } from '@services/utils';
@@ -37,6 +40,8 @@ const BrotherItem: React.FC<{ brother: TUser }> = ({ brother }) => {
   const getPointsError = useSelector((state: TRedux) => state.kappa.getPointsError);
   const isGettingAttendance = useSelector((state: TRedux) => state.kappa.isGettingAttendance);
   const getAttendanceError = useSelector((state: TRedux) => state.kappa.getAttendanceError);
+  const isGettingEvents = useSelector((state: TRedux) => state.kappa.isGettingEvents);
+  const getEventsError = useSelector((state: TRedux) => state.kappa.getEventsError);
   const isDeletingUser = useSelector((state: TRedux) => state.kappa.isDeletingUser);
   const courseArray = useSelector((state: TRedux) => state.courses.courseArray);
   const isGettingCourses = useSelector((state: TRedux) => state.courses.isGettingCourses);
@@ -44,6 +49,7 @@ const BrotherItem: React.FC<{ brother: TUser }> = ({ brother }) => {
 
   const [expanded, setExpanded] = React.useState<boolean>(false);
   const [readyToDelete, setReadyToDelete] = React.useState<boolean>(false);
+  const [selectedCategory, setSelectedCategory] = React.useState<string | null>(null);
 
   const attended = getAttendedEvents(records, brother.email);
   const excused = getExcusedEvents(records, brother.email);
@@ -124,7 +130,32 @@ const BrotherItem: React.FC<{ brother: TUser }> = ({ brother }) => {
   const onPressExpand = React.useCallback(() => {
     setExpanded(!expanded);
     setReadyToDelete(false);
+    setSelectedCategory(null);
   }, [expanded]);
+
+  const onPressCategory = React.useCallback((category: string) => {
+    setSelectedCategory((current) => (current === category ? null : category));
+  }, []);
+
+  // `records` can hold a partial subset of this brother's attendance (e.g. after opening one event on the Events
+  // page), and the loading/error flags are shared app-wide, so only list events once this brother's own attendance
+  // and the full event list have loaded. These keys are only ever set on a successful load.
+  const attendanceLoaded = loadHistory.hasOwnProperty(`user-${brother.email}`);
+  const eventsLoaded = loadHistory.hasOwnProperty('events');
+
+  const dispatchGetEvents = React.useCallback(() => dispatch(_kappa.getEvents(user)), [dispatch, user]);
+
+  // A failed request leaves the shared error flag set, which stops loadData from retrying on its own
+  const onPressRetry = React.useCallback(() => {
+    if (!attendanceLoaded && !isGettingAttendance) dispatchGetAttendance(true);
+    if (!eventsLoaded && !isGettingEvents) dispatchGetEvents();
+  }, [attendanceLoaded, isGettingAttendance, dispatchGetAttendance, eventsLoaded, isGettingEvents, dispatchGetEvents]);
+
+  // Not memoized: the reducer mutates `records` (and `events` on edit) in place, so their references are not a
+  // reliable signal that the data changed
+  const pointEvents: TPointEvent[] = selectedCategory
+    ? getPointEventsByCategory(events, records, brother.email, selectedCategory)
+    : [];
 
   const chartData = React.useMemo(() => {
     return [
@@ -185,6 +216,83 @@ const BrotherItem: React.FC<{ brother: TUser }> = ({ brother }) => {
     }
   }, [expanded, loadData]);
 
+  const renderPointProperty = (category: keyof TPoints | 'ANY', label: string) => {
+    const hasPoints = points.hasOwnProperty(brother.email);
+    const isSelected = selectedCategory === category;
+
+    return (
+      <TouchableOpacity
+        style={[styles.splitProperty, styles.pointProperty, isSelected && styles.pointPropertySelected]}
+        activeOpacity={0.6}
+        onPress={() => onPressCategory(category)}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: isSelected }}
+      >
+        <Text style={[styles.propertyHeader, isSelected && styles.propertyHeaderSelected]}>{label}</Text>
+        {isGettingPoints ? (
+          <ActivityIndicator style={styles.propertyLoader} color={theme.COLORS.PRIMARY} />
+        ) : (
+          <Text
+            style={[
+              category !== 'ANY' &&
+                (isScribe && hasPoints && points[brother.email][category] >= pointsRequired[category]
+                  ? styles.pointsSatisfied
+                  : isScribe && styles.pointsNotSatisfied),
+              styles.propertyValue
+            ]}
+          >
+            {hasPoints ? points[brother.email][category] : '0'}
+          </Text>
+        )}
+      </TouchableOpacity>
+    );
+  };
+
+  const renderPointEvents = () => {
+    if (!selectedCategory) return null;
+
+    let body: React.ReactNode;
+
+    if (!attendanceLoaded || !eventsLoaded) {
+      const failed =
+        (!attendanceLoaded && getAttendanceError && !isGettingAttendance) ||
+        (!eventsLoaded && getEventsError && !isGettingEvents);
+
+      body = failed ? (
+        <TouchableOpacity activeOpacity={0.6} onPress={onPressRetry} accessibilityRole="button">
+          <Text style={styles.description}>
+            Could not load events. <Text style={styles.retryText}>Try again</Text>
+          </Text>
+        </TouchableOpacity>
+      ) : (
+        <ActivityIndicator style={styles.propertyLoader} color={theme.COLORS.PRIMARY} />
+      );
+    } else if (pointEvents.length === 0) {
+      body = <Text style={styles.description}>No events with {getCategoryLongName(selectedCategory)} points</Text>;
+    } else {
+      body = (
+        <View style={styles.mandatoryContainer}>
+          {pointEvents.map(({ event, points: eventPoints, excused }) => (
+            <View key={event._id} style={styles.eventContainer}>
+              <Text style={styles.eventTitle}>{event.title}</Text>
+              <Text style={styles.eventDate}>
+                {moment(event.start).format('M/D/Y')} · {eventPoints > 0 ? `+${eventPoints}` : eventPoints}
+                {excused ? ' · Excused' : ''}
+              </Text>
+            </View>
+          ))}
+        </View>
+      );
+    }
+
+    return (
+      <React.Fragment>
+        <Text style={styles.mandatoryHeaderText}>{getCategoryLongName(selectedCategory)} Events</Text>
+        {body}
+      </React.Fragment>
+    );
+  };
+
   const renderExpanded = () => {
     return (
       <View style={styles.expandedContent}>
@@ -235,113 +343,12 @@ const BrotherItem: React.FC<{ brother: TUser }> = ({ brother }) => {
         {user.privileged && (
           <React.Fragment>
             <View style={[styles.splitPropertyRow, { marginTop: 12 }]}>
-              <View style={styles.splitProperty}>
-                <Text style={styles.propertyHeader}>Prof</Text>
-                {isGettingPoints ? (
-                  <ActivityIndicator style={styles.propertyLoader} color={theme.COLORS.PRIMARY} />
-                ) : (
-                  <Text
-                    style={[
-                      isScribe &&
-                      points.hasOwnProperty(brother.email) &&
-                      points[brother.email].PROF >= pointsRequired.PROF
-                        ? styles.pointsSatisfied
-                        : isScribe && styles.pointsNotSatisfied,
-                      styles.propertyValue
-                    ]}
-                  >
-                    {points.hasOwnProperty(brother.email) ? points[brother.email].PROF : '0'}
-                  </Text>
-                )}
-              </View>
-              <View style={styles.splitProperty}>
-                <Text style={styles.propertyHeader}>Phil</Text>
-                {isGettingPoints ? (
-                  <ActivityIndicator style={styles.propertyLoader} color={theme.COLORS.PRIMARY} />
-                ) : (
-                  <Text
-                    style={[
-                      isScribe &&
-                      points.hasOwnProperty(brother.email) &&
-                      points[brother.email].PHIL >= pointsRequired.PHIL
-                        ? styles.pointsSatisfied
-                        : isScribe && styles.pointsNotSatisfied,
-                      styles.propertyValue
-                    ]}
-                  >
-                    {points.hasOwnProperty(brother.email) ? points[brother.email].PHIL : '0'}
-                  </Text>
-                )}
-              </View>
-              <View style={styles.splitProperty}>
-                <Text style={styles.propertyHeader}>Bro</Text>
-                {isGettingPoints ? (
-                  <ActivityIndicator style={styles.propertyLoader} color={theme.COLORS.PRIMARY} />
-                ) : (
-                  <Text
-                    style={[
-                      isScribe &&
-                      points.hasOwnProperty(brother.email) &&
-                      points[brother.email].BRO >= pointsRequired.BRO
-                        ? styles.pointsSatisfied
-                        : isScribe && styles.pointsNotSatisfied,
-                      styles.propertyValue
-                    ]}
-                  >
-                    {points.hasOwnProperty(brother.email) ? points[brother.email].BRO : '0'}
-                  </Text>
-                )}
-              </View>
-              {!isPNM(brother) && (
-                <View style={styles.splitProperty}>
-                  <Text style={styles.propertyHeader}>Rush</Text>
-                  {isGettingPoints ? (
-                    <ActivityIndicator style={styles.propertyLoader} color={theme.COLORS.PRIMARY} />
-                  ) : (
-                    <Text
-                      style={[
-                        isScribe &&
-                        points.hasOwnProperty(brother.email) &&
-                        points[brother.email].RUSH >= pointsRequired.RUSH
-                          ? styles.pointsSatisfied
-                          : isScribe && styles.pointsNotSatisfied,
-                        styles.propertyValue
-                      ]}
-                    >
-                      {points.hasOwnProperty(brother.email) ? points[brother.email].RUSH : '0'}
-                    </Text>
-                  )}
-                </View>
-              )}
-              <View style={styles.splitProperty}>
-                <Text style={styles.propertyHeader}>Diversity</Text>
-                {isGettingPoints ? (
-                  <ActivityIndicator style={styles.propertyLoader} color={theme.COLORS.PRIMARY} />
-                ) : (
-                  <Text
-                    style={[
-                      isScribe &&
-                      points.hasOwnProperty(brother.email) &&
-                      points[brother.email].DIV >= pointsRequired.DIV
-                        ? styles.pointsSatisfied
-                        : isScribe && styles.pointsNotSatisfied,
-                      styles.propertyValue
-                    ]}
-                  >
-                    {points.hasOwnProperty(brother.email) ? points[brother.email].DIV : '0'}
-                  </Text>
-                )}
-              </View>
-              <View style={styles.splitProperty}>
-                <Text style={styles.propertyHeader}>Any</Text>
-                {isGettingPoints ? (
-                  <ActivityIndicator style={styles.propertyLoader} color={theme.COLORS.PRIMARY} />
-                ) : (
-                  <Text style={styles.propertyValue}>
-                    {points.hasOwnProperty(brother.email) ? points[brother.email].ANY : '0'}
-                  </Text>
-                )}
-              </View>
+              {renderPointProperty('PROF', 'Prof')}
+              {renderPointProperty('PHIL', 'Phil')}
+              {renderPointProperty('BRO', 'Bro')}
+              {!isPNM(brother) && renderPointProperty('RUSH', 'Rush')}
+              {renderPointProperty('DIV', 'Diversity')}
+              {renderPointProperty('ANY', 'Any')}
 
               {!isPNM(brother) && (
                 <View style={styles.chartArea}>
@@ -349,6 +356,8 @@ const BrotherItem: React.FC<{ brother: TUser }> = ({ brother }) => {
                 </View>
               )}
             </View>
+
+            {renderPointEvents()}
 
             <View style={styles.dangerZone}>
               <View style={styles.editZone}>
@@ -518,6 +527,21 @@ const styles = StyleSheet.create({
     fontSize: 13,
     textTransform: 'uppercase',
     color: theme.COLORS.GRAY
+  },
+  propertyHeaderSelected: {
+    color: theme.COLORS.PRIMARY
+  },
+  pointProperty: {
+    paddingBottom: 4,
+    borderBottomWidth: 2,
+    borderBottomColor: 'transparent'
+  },
+  pointPropertySelected: {
+    borderBottomColor: theme.COLORS.PRIMARY
+  },
+  retryText: {
+    fontFamily: 'OpenSans-SemiBold',
+    color: theme.COLORS.PRIMARY
   },
   propertyValue: {
     marginTop: 4,
