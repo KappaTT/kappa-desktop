@@ -19,6 +19,8 @@ import Icon from './Icon';
 import LinkContainer from './LinkContainer';
 import ModalController from './ModalController';
 import PendingExcuseItem from './PendingExcuseItem';
+import PointCategoryButton from './PointCategoryButton';
+import PointEventsList from './PointEventsList';
 import PopupModal from './PopupModal';
 import RadioList from './RadioList';
 import RectangleChip from './RectangleChip';
@@ -56,6 +58,8 @@ export {
   LinkContainer,
   ModalController,
   PendingExcuseItem,
+  PointCategoryButton,
+  PointEventsList,
   PopupModal,
   RadioList,
   RectangleChip,

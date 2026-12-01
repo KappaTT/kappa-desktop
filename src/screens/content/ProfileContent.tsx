@@ -32,7 +32,7 @@ import {
   isSecretCodeValid,
   isPNM
 } from '@services/kappaService';
-import { Header, Icon, HorizontalSegmentBar, LinkContainer } from '@components';
+import { Header, Icon, HorizontalSegmentBar, LinkContainer, PointCategoryButton, PointEventsList } from '@components';
 
 const ProfileContent: React.FC<{
   navigation: NavigationProp<any, 'Profile'>;
@@ -55,6 +55,8 @@ const ProfileContent: React.FC<{
   const isGettingDirectory = useSelector((state: TRedux) => state.kappa.isGettingDirectory);
   const getDirectoryError = useSelector((state: TRedux) => state.kappa.getDirectoryError);
   const isGeneratingSecretCode = useSelector((state: TRedux) => state.kappa.isGeneratingSecretCode);
+
+  const [selectedCategory, setSelectedCategory] = React.useState<string | null>(null);
 
   const attended = getAttendedEvents(records, user.email);
   const excused = getExcusedEvents(records, user.email);
@@ -118,6 +120,10 @@ const ProfileContent: React.FC<{
     loadData(true);
   }, [loadData]);
 
+  const onPressCategory = React.useCallback((category: string) => {
+    setSelectedCategory((current) => (current === category ? null : category));
+  }, []);
+
   const chartData = React.useMemo(() => {
     return [
       { count: gmCounts.attended, label: 'Attended', color: theme.COLORS.PRIMARY },
@@ -160,6 +166,26 @@ const ProfileContent: React.FC<{
       dispatchSetSelectedPage('Profile');
     }
   }, [dispatchSetSelectedPage, isFocused]);
+
+  const renderPointProperty = (category: keyof TPoints | 'ANY', label: string) => {
+    const hasPoints = points.hasOwnProperty(user.email);
+
+    return (
+      <PointCategoryButton
+        label={label}
+        value={hasPoints ? points[user.email][category] : '0'}
+        loading={isGettingPoints}
+        selected={selectedCategory === category}
+        valueStyle={
+          category !== 'ANY' &&
+          (hasPoints && points[user.email][category] >= pointsRequired[category]
+            ? styles.pointsSatisfied
+            : styles.pointsNotSatisfied)
+        }
+        onPress={() => onPressCategory(category)}
+      />
+    );
+  };
 
   const renderRequirements = (points: TPoints, gm: number | null) => {
     return (
@@ -261,103 +287,12 @@ const ProfileContent: React.FC<{
         <Text style={styles.headingText}>{isPNM(user) ? 'Points' : 'Points and GM Attendance'}</Text>
 
         <View style={styles.splitPropertyRow}>
-          <View style={styles.splitProperty}>
-            <Text style={styles.propertyHeader}>Prof</Text>
-            {isGettingPoints ? (
-              <ActivityIndicator style={styles.propertyLoader} color={theme.COLORS.PRIMARY} />
-            ) : (
-              <Text
-                style={[
-                  styles.propertyValue,
-                  points.hasOwnProperty(user.email) && points[user.email].PROF >= pointsRequired.PROF
-                    ? styles.pointsSatisfied
-                    : styles.pointsNotSatisfied
-                ]}
-              >
-                {points.hasOwnProperty(user.email) ? points[user.email].PROF : '0'}
-              </Text>
-            )}
-          </View>
-          <View style={styles.splitProperty}>
-            <Text style={styles.propertyHeader}>Phil</Text>
-            {isGettingPoints ? (
-              <ActivityIndicator style={styles.propertyLoader} color={theme.COLORS.PRIMARY} />
-            ) : (
-              <Text
-                style={[
-                  styles.propertyValue,
-                  points.hasOwnProperty(user.email) && points[user.email].PHIL >= pointsRequired.PHIL
-                    ? styles.pointsSatisfied
-                    : styles.pointsNotSatisfied
-                ]}
-              >
-                {points.hasOwnProperty(user.email) ? points[user.email].PHIL : '0'}
-              </Text>
-            )}
-          </View>
-          <View style={styles.splitProperty}>
-            <Text style={styles.propertyHeader}>Bro</Text>
-            {isGettingPoints ? (
-              <ActivityIndicator style={styles.propertyLoader} color={theme.COLORS.PRIMARY} />
-            ) : (
-              <Text
-                style={[
-                  styles.propertyValue,
-                  points.hasOwnProperty(user.email) && points[user.email].BRO >= pointsRequired.BRO
-                    ? styles.pointsSatisfied
-                    : styles.pointsNotSatisfied
-                ]}
-              >
-                {points.hasOwnProperty(user.email) ? points[user.email].BRO : '0'}
-              </Text>
-            )}
-          </View>
-          {!isPNM(user) && (
-            <View style={styles.splitProperty}>
-              <Text style={styles.propertyHeader}>Rush</Text>
-              {isGettingPoints ? (
-                <ActivityIndicator style={styles.propertyLoader} color={theme.COLORS.PRIMARY} />
-              ) : (
-                <Text
-                  style={[
-                    styles.propertyValue,
-                    points.hasOwnProperty(user.email) && points[user.email].RUSH >= pointsRequired.RUSH
-                      ? styles.pointsSatisfied
-                      : styles.pointsNotSatisfied
-                  ]}
-                >
-                  {points.hasOwnProperty(user.email) ? points[user.email].RUSH : '0'}
-                </Text>
-              )}
-            </View>
-          )}
-          <View style={styles.splitProperty}>
-            <Text style={styles.propertyHeader}>Diversity</Text>
-            {isGettingPoints ? (
-              <ActivityIndicator style={styles.propertyLoader} color={theme.COLORS.PRIMARY} />
-            ) : (
-              <Text
-                style={[
-                  styles.propertyValue,
-                  points.hasOwnProperty(user.email) && points[user.email].DIV >= pointsRequired.DIV
-                    ? styles.pointsSatisfied
-                    : styles.pointsNotSatisfied
-                ]}
-              >
-                {points.hasOwnProperty(user.email) ? points[user.email].DIV : '0'}
-              </Text>
-            )}
-          </View>
-          <View style={styles.splitProperty}>
-            <Text style={styles.propertyHeader}>Any</Text>
-            {isGettingPoints ? (
-              <ActivityIndicator style={styles.propertyLoader} color={theme.COLORS.PRIMARY} />
-            ) : (
-              <Text style={styles.propertyValue}>
-                {points.hasOwnProperty(user.email) ? points[user.email].ANY : '0'}
-              </Text>
-            )}
-          </View>
+          {renderPointProperty('PROF', 'Prof')}
+          {renderPointProperty('PHIL', 'Phil')}
+          {renderPointProperty('BRO', 'Bro')}
+          {!isPNM(user) && renderPointProperty('RUSH', 'Rush')}
+          {renderPointProperty('DIV', 'Diversity')}
+          {renderPointProperty('ANY', 'Any')}
 
           {!isPNM(user) && (
             <View style={styles.chartArea}>
@@ -365,6 +300,8 @@ const ProfileContent: React.FC<{
             </View>
           )}
         </View>
+
+        {selectedCategory && <PointEventsList email={user.email} category={selectedCategory} />}
 
         {!isGettingAttendance && mandatory.length > 0 && (
           <React.Fragment>

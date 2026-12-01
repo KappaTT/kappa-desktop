@@ -13,10 +13,7 @@ import {
   getAttendedEvents,
   getExcusedEvents,
   getTypeCounts,
-  getPointEventsByCategory,
-  getCategoryLongName,
-  isPNM,
-  TPointEvent
+  isPNM
 } from '@services/kappaService';
 import { getCurrentTerm, sortCoursesByCode } from '@services/coursesService';
 import { theme } from '@constants';
@@ -27,6 +24,8 @@ import { isEmpty } from '@services/utils';
 import HorizontalSegmentBar from '@components/HorizontalSegmentBar';
 import Icon from '@components/Icon';
 import Switch from '@components/Switch';
+import PointCategoryButton from '@components/PointCategoryButton';
+import PointEventsList from '@components/PointEventsList';
 
 const BrotherItem: React.FC<{ brother: TUser }> = ({ brother }) => {
   const user = useSelector((state: TRedux) => state.auth.user);
@@ -40,8 +39,6 @@ const BrotherItem: React.FC<{ brother: TUser }> = ({ brother }) => {
   const getPointsError = useSelector((state: TRedux) => state.kappa.getPointsError);
   const isGettingAttendance = useSelector((state: TRedux) => state.kappa.isGettingAttendance);
   const getAttendanceError = useSelector((state: TRedux) => state.kappa.getAttendanceError);
-  const isGettingEvents = useSelector((state: TRedux) => state.kappa.isGettingEvents);
-  const getEventsError = useSelector((state: TRedux) => state.kappa.getEventsError);
   const isDeletingUser = useSelector((state: TRedux) => state.kappa.isDeletingUser);
   const courseArray = useSelector((state: TRedux) => state.courses.courseArray);
   const isGettingCourses = useSelector((state: TRedux) => state.courses.isGettingCourses);
@@ -137,26 +134,6 @@ const BrotherItem: React.FC<{ brother: TUser }> = ({ brother }) => {
     setSelectedCategory((current) => (current === category ? null : category));
   }, []);
 
-  // `records` can hold a partial subset of this brother's attendance (e.g. after opening one event on the Events
-  // page), and the loading/error flags are shared app-wide, so only list events once this brother's own attendance
-  // and the full event list have loaded. These keys are only ever set on a successful load.
-  const attendanceLoaded = loadHistory.hasOwnProperty(`user-${brother.email}`);
-  const eventsLoaded = loadHistory.hasOwnProperty('events');
-
-  const dispatchGetEvents = React.useCallback(() => dispatch(_kappa.getEvents(user)), [dispatch, user]);
-
-  // A failed request leaves the shared error flag set, which stops loadData from retrying on its own
-  const onPressRetry = React.useCallback(() => {
-    if (!attendanceLoaded && !isGettingAttendance) dispatchGetAttendance(true);
-    if (!eventsLoaded && !isGettingEvents) dispatchGetEvents();
-  }, [attendanceLoaded, isGettingAttendance, dispatchGetAttendance, eventsLoaded, isGettingEvents, dispatchGetEvents]);
-
-  // Not memoized: the reducer mutates `records` (and `events` on edit) in place, so their references are not a
-  // reliable signal that the data changed
-  const pointEvents: TPointEvent[] = selectedCategory
-    ? getPointEventsByCategory(events, records, brother.email, selectedCategory)
-    : [];
-
   const chartData = React.useMemo(() => {
     return [
       { count: gmCounts.attended, label: 'Attended', color: theme.COLORS.PRIMARY },
@@ -218,78 +195,21 @@ const BrotherItem: React.FC<{ brother: TUser }> = ({ brother }) => {
 
   const renderPointProperty = (category: keyof TPoints | 'ANY', label: string) => {
     const hasPoints = points.hasOwnProperty(brother.email);
-    const isSelected = selectedCategory === category;
 
     return (
-      <TouchableOpacity
-        style={[styles.splitProperty, styles.pointProperty, isSelected && styles.pointPropertySelected]}
-        activeOpacity={0.6}
+      <PointCategoryButton
+        label={label}
+        value={hasPoints ? points[brother.email][category] : '0'}
+        loading={isGettingPoints}
+        selected={selectedCategory === category}
+        valueStyle={
+          category !== 'ANY' &&
+          (isScribe && hasPoints && points[brother.email][category] >= pointsRequired[category]
+            ? styles.pointsSatisfied
+            : isScribe && styles.pointsNotSatisfied)
+        }
         onPress={() => onPressCategory(category)}
-        accessibilityRole="button"
-        accessibilityState={{ expanded: isSelected }}
-      >
-        <Text style={[styles.propertyHeader, isSelected && styles.propertyHeaderSelected]}>{label}</Text>
-        {isGettingPoints ? (
-          <ActivityIndicator style={styles.propertyLoader} color={theme.COLORS.PRIMARY} />
-        ) : (
-          <Text
-            style={[
-              category !== 'ANY' &&
-                (isScribe && hasPoints && points[brother.email][category] >= pointsRequired[category]
-                  ? styles.pointsSatisfied
-                  : isScribe && styles.pointsNotSatisfied),
-              styles.propertyValue
-            ]}
-          >
-            {hasPoints ? points[brother.email][category] : '0'}
-          </Text>
-        )}
-      </TouchableOpacity>
-    );
-  };
-
-  const renderPointEvents = () => {
-    if (!selectedCategory) return null;
-
-    let body: React.ReactNode;
-
-    if (!attendanceLoaded || !eventsLoaded) {
-      const failed =
-        (!attendanceLoaded && getAttendanceError && !isGettingAttendance) ||
-        (!eventsLoaded && getEventsError && !isGettingEvents);
-
-      body = failed ? (
-        <TouchableOpacity activeOpacity={0.6} onPress={onPressRetry} accessibilityRole="button">
-          <Text style={styles.description}>
-            Could not load events. <Text style={styles.retryText}>Try again</Text>
-          </Text>
-        </TouchableOpacity>
-      ) : (
-        <ActivityIndicator style={styles.propertyLoader} color={theme.COLORS.PRIMARY} />
-      );
-    } else if (pointEvents.length === 0) {
-      body = <Text style={styles.description}>No events with {getCategoryLongName(selectedCategory)} points</Text>;
-    } else {
-      body = (
-        <View style={styles.mandatoryContainer}>
-          {pointEvents.map(({ event, points: eventPoints, excused }) => (
-            <View key={event._id} style={styles.eventContainer}>
-              <Text style={styles.eventTitle}>{event.title}</Text>
-              <Text style={styles.eventDate}>
-                {moment(event.start).format('M/D/Y')} · {eventPoints > 0 ? `+${eventPoints}` : eventPoints}
-                {excused ? ' · Excused' : ''}
-              </Text>
-            </View>
-          ))}
-        </View>
-      );
-    }
-
-    return (
-      <React.Fragment>
-        <Text style={styles.mandatoryHeaderText}>{getCategoryLongName(selectedCategory)} Events</Text>
-        {body}
-      </React.Fragment>
+      />
     );
   };
 
@@ -357,7 +277,7 @@ const BrotherItem: React.FC<{ brother: TUser }> = ({ brother }) => {
               )}
             </View>
 
-            {renderPointEvents()}
+            {selectedCategory && <PointEventsList email={brother.email} category={selectedCategory} />}
 
             <View style={styles.dangerZone}>
               <View style={styles.editZone}>
@@ -527,21 +447,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
     textTransform: 'uppercase',
     color: theme.COLORS.GRAY
-  },
-  propertyHeaderSelected: {
-    color: theme.COLORS.PRIMARY
-  },
-  pointProperty: {
-    paddingBottom: 4,
-    borderBottomWidth: 2,
-    borderBottomColor: 'transparent'
-  },
-  pointPropertySelected: {
-    borderBottomColor: theme.COLORS.PRIMARY
-  },
-  retryText: {
-    fontFamily: 'OpenSans-SemiBold',
-    color: theme.COLORS.PRIMARY
   },
   propertyValue: {
     marginTop: 4,
