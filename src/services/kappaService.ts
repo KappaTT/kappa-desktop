@@ -422,6 +422,58 @@ export const getTypeCounts = (
 };
 
 /**
+ * Read how many points of a given category an event awards. Points may be stored as numbers or numeric strings.
+ */
+export const getEventPointValue = (event: TEvent, category: string) => {
+  if (!event?.points || !event.points.hasOwnProperty(category)) {
+    return 0;
+  }
+
+  const value = parseInt(`${event.points[category]}`, 10);
+
+  return isNaN(value) ? 0 : value;
+};
+
+export interface TPointEvent {
+  event: TEvent;
+  points: number;
+  excused: boolean;
+}
+
+/**
+ * Get the events that earned a user points in a given category, newest first. This mirrors how the backend totals
+ * points: every attended event plus every event with an approved excuse. An event is listed once even if the user
+ * has both an attendance and an excuse for it, and attendance takes precedence.
+ */
+export const getPointEventsByCategory = (events: TEventDict, records: TRecords, email: string, category: string) => {
+  const pointEvents: TPointEvent[] = [];
+  const attended = getAttendedEvents(records, email);
+  const excused = getExcusedEvents(records, email);
+
+  for (const eventId of Object.keys(attended)) {
+    const event = getEventById(events, eventId);
+    const points = getEventPointValue(event, category);
+
+    if (points !== 0) {
+      pointEvents.push({ event, points, excused: false });
+    }
+  }
+
+  for (const [eventId, excuse] of Object.entries(excused)) {
+    if (!excuse.approved || attended.hasOwnProperty(eventId)) continue;
+
+    const event = getEventById(events, eventId);
+    const points = getEventPointValue(event, category);
+
+    if (points !== 0) {
+      pointEvents.push({ event, points, excused: true });
+    }
+  }
+
+  return pointEvents.sort((a, b) => sortEventsByDateReverse(a.event, b.event));
+};
+
+/**
  * Check if a user has valid attendance or an excuse for a given event.
  */
 export const hasValidCheckIn = (records: TRecords, email: string, eventId: string, allowPending: boolean = false) => {
