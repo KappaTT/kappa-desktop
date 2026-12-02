@@ -21,6 +21,7 @@ import Icon from '@components/Icon';
 import Switch from '@components/Switch';
 import HorizontalSegmentBar from '@components/HorizontalSegmentBar';
 import LinkContainer from '@components/LinkContainer';
+import { isWebChair } from '@services/coursesService';
 
 const EventItem: React.FC<{ event: TEvent }> = ({ event }) => {
   const user = useSelector((state: TRedux) => state.auth.user);
@@ -34,6 +35,9 @@ const EventItem: React.FC<{ event: TEvent }> = ({ event }) => {
   const [expanded, setExpanded] = React.useState<boolean>(false);
   const [readyToDelete, setReadyToDelete] = React.useState<boolean>(false);
   const [visibleCategory, setVisibleCategory] = React.useState<string>('Attended');
+
+  // Only the web chair may manually add attendance; the backend enforces the same rule
+  const canAddAttendance = React.useMemo(() => isWebChair(user), [user]);
 
   const dispatch = useDispatch();
   const dispatchGetAttendance = React.useCallback(
@@ -194,27 +198,29 @@ const EventItem: React.FC<{ event: TEvent }> = ({ event }) => {
             </View>
 
             <View style={styles.dangerZone}>
-              <View style={styles.bulkAttendanceZone}>
-                <View style={styles.warning}>
-                  <Text style={styles.zoneLabel}>Manually add attendance</Text>
-                  <Text style={styles.description}>
-                    Adding attendance manually allows you to check in users to an event. This is designed for use with
-                    events that are asynchronous or were not recorded with the app. Once a user has been added, you may
-                    not remove them so double check your list.
-                  </Text>
-                </View>
+              {canAddAttendance && (
+                <View style={styles.bulkAttendanceZone}>
+                  <View style={styles.warning}>
+                    <Text style={styles.zoneLabel}>Manually add attendance</Text>
+                    <Text style={styles.description}>
+                      Adding attendance manually allows you to check in users to an event. This is designed for use with
+                      events that are asynchronous or were not recorded with the app. Once a user has been added, you
+                      may not remove them so double check your list.
+                    </Text>
+                  </View>
 
-                <TouchableOpacity disabled={isDeletingEvent} onPress={dispatchShowBulkAttendance}>
-                  <Icon
-                    style={styles.zoneIcon}
-                    family="Feather"
-                    name="user-plus"
-                    size={32}
-                    color={theme.COLORS.PRIMARY}
-                  />
-                </TouchableOpacity>
-              </View>
-              <View style={styles.editZone}>
+                  <TouchableOpacity disabled={isDeletingEvent} onPress={dispatchShowBulkAttendance}>
+                    <Icon
+                      style={styles.zoneIcon}
+                      family="Feather"
+                      name="user-plus"
+                      size={32}
+                      color={theme.COLORS.PRIMARY}
+                    />
+                  </TouchableOpacity>
+                </View>
+              )}
+              <View style={[styles.editZone, !canAddAttendance && styles.firstZone]}>
                 <View style={styles.warning}>
                   <Text style={styles.zoneLabel}>Edit this event</Text>
                   <Text style={styles.description}>
@@ -524,6 +530,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center'
+  },
+  firstZone: {
+    marginTop: 0
   },
   editZone: {
     marginTop: 16,
