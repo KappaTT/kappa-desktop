@@ -1,4 +1,7 @@
 import AdviceItem from './AdviceItem';
+import AlumniCard from './AlumniCard';
+import AlumniContact from './AlumniContact';
+import AlumniJob from './AlumniJob';
 import BrotherItem from './BrotherItem';
 import CandidateItem from './CandidateItem';
 import CourseItem from './CourseItem';
@@ -38,6 +41,9 @@ import ToastController from './ToastController';
 
 export {
   AdviceItem,
+  AlumniCard,
+  AlumniContact,
+  AlumniJob,
   BrotherItem,
   CandidateItem,
   CourseItem,
