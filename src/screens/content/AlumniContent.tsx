@@ -91,8 +91,9 @@ const AlumniContent: React.FC<{
     query
   ]);
 
-  const majorResults = React.useMemo(() => (mode === 'MAJOR' ? searchByMajor(alumniArray, query) : []), [
+  const majorResults = React.useMemo(() => (mode === 'MAJOR' ? searchByMajor(alumniArray, majorTable, query) : []), [
     alumniArray,
+    majorTable,
     mode,
     query
   ]);
@@ -137,10 +138,12 @@ const AlumniContent: React.FC<{
         </Text>
       </View>
 
-      {item.matches.map(({ alum, job }, index) => (
-        <View key={`${alum.recordId}-${index}`} style={styles.companyMatch}>
+      {item.matches.map(({ alum, jobs }) => (
+        <View key={alum.recordId} style={styles.companyMatch}>
           <Text style={styles.matchName}>{alum.name}</Text>
-          <AlumniJob job={job} showCompany={false} />
+          {jobs.map((job, index) => (
+            <AlumniJob key={`job-${index}`} job={job} showCompany={false} />
+          ))}
           <AlumniContact alum={alum} />
         </View>
       ))}
@@ -158,13 +161,31 @@ const AlumniContent: React.FC<{
 
   const renderAlum = ({ item }: { item: TAlumnus }) => <AlumniCard alum={item} compact={mode === 'MAJOR'} />;
 
-  const listEmpty = (
-    <Text style={styles.errorMessage}>
-      {alumniArray.length === 0
-        ? getAlumniErrorMessage || 'No alumni have been loaded yet'
-        : 'No matches. Check the spelling, companies use their full name'}
-    </Text>
-  );
+  const emptyMessage = React.useMemo(() => {
+    if (alumniArray.length === 0) {
+      if (isGettingAlumni) return 'Loading alumni...';
+      if (getAlumniErrorMessage) return getAlumniErrorMessage;
+      if (loadHistory.alumni && lastSyncedAt === null) {
+        return 'The alumni sheet has not been synced yet. Check back after the next daily sync.';
+      }
+
+      return 'No alumni have been loaded yet';
+    }
+
+    if (mode === 'COMPANY') {
+      return query === ''
+        ? 'No companies recorded yet'
+        : `No alumni have worked at a company matching "${query}". Try part of the name, e.g. "Texas"`;
+    }
+
+    if (mode === 'PERSON') {
+      return `No alumni named "${query}"`;
+    }
+
+    return `No alumni with the major "${query}"`;
+  }, [alumniArray.length, getAlumniErrorMessage, isGettingAlumni, lastSyncedAt, loadHistory.alumni, mode, query]);
+
+  const listEmpty = <Text style={styles.errorMessage}>{emptyMessage}</Text>;
 
   const renderList = () => {
     if (mode === 'COMPANY') {

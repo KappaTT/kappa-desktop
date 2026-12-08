@@ -43,6 +43,7 @@ export interface TMajorTableEntry {
   code: string;
   name: string;
   department: string | null;
+  aliasKeys: string[];
 }
 
 export interface TGetAlumniPayload {
@@ -53,6 +54,7 @@ interface TGetAlumniRequestResponse {
   alumni: TAlumnus[];
   majors: TMajorTableEntry[];
   lastSyncedAt: string | null;
+  contactVisible: boolean;
 }
 
 interface TGetAlumniResponse extends TResponse {
@@ -86,7 +88,8 @@ export const getAlumni = async (payload: TGetAlumniPayload): Promise<TGetAlumniR
     return pass({
       alumni: response.data.alumni,
       majors: response.data.majors,
-      lastSyncedAt: response.data.lastSyncedAt
+      lastSyncedAt: response.data.lastSyncedAt,
+      contactVisible: response.data.contactVisible
     });
   } catch (error) {
     log(error);

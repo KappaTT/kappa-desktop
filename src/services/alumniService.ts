@@ -1,10 +1,10 @@
-import { TAlumnus, TAlumniJob } from '@backend/alumni';
+import { TAlumnus, TAlumniJob, TMajorTableEntry } from '@backend/alumni';
 
 export type TAlumniSearchMode = 'COMPANY' | 'PERSON' | 'MAJOR';
 
 export interface TCompanyMatch {
   alum: TAlumnus;
-  job: TAlumniJob;
+  jobs: TAlumniJob[];
 }
 
 export interface TCompanyResult {
@@ -38,21 +38,28 @@ const toMajorKey = (text: string) =>
 /**
  * Most recent job first: current, then latest end date, then latest start date.
  */
-const compareMatches = (a: TCompanyMatch, b: TCompanyMatch) => {
-  if (a.job.current !== b.job.current) return a.job.current ? -1 : 1;
-  if (a.job.end !== b.job.end) return a.job.end < b.job.end ? 1 : -1;
-  if (a.job.start !== b.job.start) return a.job.start < b.job.start ? 1 : -1;
+const compareJobs = (a: TAlumniJob, b: TAlumniJob) => {
+  if (a.current !== b.current) return a.current ? -1 : 1;
+  if (a.end !== b.end) return a.end < b.end ? 1 : -1;
+  if (a.start !== b.start) return a.start < b.start ? 1 : -1;
 
-  return a.alum.name.localeCompare(b.alum.name);
+  return 0;
 };
 
 /**
- * Every company anyone has worked or interned at, with each position held there. With a blank query this lists
- * every company (most alumni first) so members can browse.
+ * People by their most recent job at the company, then by name.
+ */
+const compareMatches = (a: TCompanyMatch, b: TCompanyMatch) =>
+  compareJobs(a.jobs[0], b.jobs[0]) || a.alum.name.localeCompare(b.alum.name);
+
+/**
+ * Every company anyone has worked or interned at, with each person who did and the positions they held there.
+ * With a blank query this lists every company (most alumni first) so members can browse.
  */
 export const searchByCompany = (alumni: TAlumnus[], query: string): TCompanyResult[] => {
   const queryKey = toSearchKey(query);
   const companies = new Map<string, TCompanyResult>();
+  const matches = new Map<string, TCompanyMatch>();
 
   for (const alum of alumni) {
     for (const job of alum.jobs) {
@@ -67,15 +74,29 @@ export const searchByCompany = (alumni: TAlumnus[], query: string): TCompanyResu
         });
       }
 
-      companies.get(job.companyKey).matches.push({ alum, job });
+      // one entry per person per company, however many positions they held there
+      const matchKey = `${job.companyKey}:${alum.recordId}`;
+
+      if (!matches.has(matchKey)) {
+        const match: TCompanyMatch = { alum, jobs: [] };
+
+        matches.set(matchKey, match);
+        companies.get(job.companyKey).matches.push(match);
+      }
+
+      matches.get(matchKey).jobs.push(job);
     }
   }
 
   const results = Array.from(companies.values());
 
   for (const result of results) {
+    for (const match of result.matches) {
+      match.jobs.sort(compareJobs);
+    }
+
     result.matches.sort(compareMatches);
-    result.peopleCount = new Set(result.matches.map((match) => match.alum.recordId)).size;
+    result.peopleCount = result.matches.length;
   }
 
   // an exact company match goes first, then the companies with the most alumni
@@ -99,25 +120,29 @@ export const searchByPerson = (alumni: TAlumnus[], query: string): TAlumnus[] =>
 };
 
 /**
- * Alumni of a major, searched by short form ("MechE"), department ("ECE" also finds EE and CompE), or part of
- * the full name ("mechanical"). Newest grads first.
+ * Alumni of a major, searched by short form ("MechE"), department ("ECE" also finds EE and CompE), any spelling
+ * the majors table knows ("Mech E"), or part of the full name ("mechanical"). Newest grads first.
  */
-export const searchByMajor = (alumni: TAlumnus[], query: string): TAlumnus[] => {
+export const searchByMajor = (alumni: TAlumnus[], majors: TMajorTableEntry[], query: string): TAlumnus[] => {
   const queryKey = toMajorKey(query);
 
   if (queryKey === '') {
     return [];
   }
 
+  const entries = new Map(majors.map((entry) => [entry.code, entry]));
+
   return alumni
     .filter((alum) => {
       if (!alum.major) return false;
 
       const { code, department, name } = alum.major;
+      const entry = entries.get(code);
 
       return (
         toMajorKey(code) === queryKey ||
         toMajorKey(department) === queryKey ||
+        (entry !== undefined && Array.isArray(entry.aliasKeys) && entry.aliasKeys.includes(queryKey)) ||
         (queryKey.length >= 3 && toMajorKey(name).includes(queryKey))
       );
     })

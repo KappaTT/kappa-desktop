@@ -4,7 +4,7 @@ import { useSelector, useDispatch } from 'react-redux';
 
 import { TRedux } from '@reducers';
 import { TToast } from '@reducers/ui';
-import { _auth, _kappa, _voting, _ui } from '@reducers/actions';
+import { _alumni, _auth, _kappa, _voting, _ui } from '@reducers/actions';
 import { theme } from '@constants';
 
 import Ghost from '@components/Ghost';
@@ -20,6 +20,9 @@ const ToastController: React.FC = () => {
   const coursesGlobalErrorMessage = useSelector((state: TRedux) => state.courses.globalErrorMessage);
   const coursesGlobalErrorCode = useSelector((state: TRedux) => state.courses.globalErrorCode);
   const coursesGlobalErrorDate = useSelector((state: TRedux) => state.courses.globalErrorDate);
+  const alumniGlobalErrorMessage = useSelector((state: TRedux) => state.alumni.globalErrorMessage);
+  const alumniGlobalErrorCode = useSelector((state: TRedux) => state.alumni.globalErrorCode);
+  const alumniGlobalErrorDate = useSelector((state: TRedux) => state.alumni.globalErrorDate);
   const isShowingToast = useSelector((state: TRedux) => state.ui.isShowingToast);
   const isHidingToast = useSelector((state: TRedux) => state.ui.isHidingToast);
   const toast = useSelector((state: TRedux) => state.ui.toast);
@@ -30,6 +33,7 @@ const ToastController: React.FC = () => {
   const dispatchDoneHidingToast = React.useCallback(() => dispatch(_ui.doneHidingToast()), [dispatch]);
   const dispatchClearKappaError = React.useCallback(() => dispatch(_kappa.clearGlobalError()), [dispatch]);
   const dispatchClearVotingError = React.useCallback(() => dispatch(_voting.clearGlobalError()), [dispatch]);
+  const dispatchClearAlumniError = React.useCallback(() => dispatch(_alumni.clearGlobalError()), [dispatch]);
   const dispatchSignOut = React.useCallback(() => dispatch(_auth.signOut()), [dispatch]);
 
   const onDoneClosing = React.useCallback(() => {
@@ -38,8 +42,15 @@ const ToastController: React.FC = () => {
     if (toast.code > 0) {
       dispatchClearKappaError();
       dispatchClearVotingError();
+      dispatchClearAlumniError();
     }
-  }, [dispatchClearKappaError, dispatchClearVotingError, dispatchDoneHidingToast, toast.code]);
+  }, [
+    dispatchClearAlumniError,
+    dispatchClearKappaError,
+    dispatchClearVotingError,
+    dispatchDoneHidingToast,
+    toast.code
+  ]);
 
   const onPressSignOut = React.useCallback(() => {
     dispatchHideToast();
@@ -90,6 +101,21 @@ const ToastController: React.FC = () => {
       });
     }
   }, [coursesGlobalErrorMessage, coursesGlobalErrorCode, coursesGlobalErrorDate, dispatchShowToast]);
+
+  React.useEffect(() => {
+    if (alumniGlobalErrorMessage !== '' && alumniGlobalErrorDate !== null) {
+      dispatchShowToast({
+        title: 'Error',
+        message: alumniGlobalErrorMessage,
+        allowClose: alumniGlobalErrorCode !== 401,
+        timer: alumniGlobalErrorCode !== 401 ? 6000 : -1,
+        toastColor: theme.COLORS.PRIMARY,
+        textColor: theme.COLORS.WHITE,
+        code: alumniGlobalErrorCode,
+        showBackdrop: alumniGlobalErrorCode === 401
+      });
+    }
+  }, [alumniGlobalErrorMessage, alumniGlobalErrorCode, alumniGlobalErrorDate, dispatchShowToast]);
 
   return (
     <Ghost style={styles.container}>

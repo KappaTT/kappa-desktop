@@ -5,6 +5,7 @@ import { TLoadHistory } from '@backend/kappa';
 import { TAlumnus, TMajorTableEntry } from '@backend/alumni';
 import { SIGN_OUT } from '@reducers/auth';
 
+export const CLEAR_GLOBAL_ERROR_MESSAGE = 'CLEAR_GLOBAL_ERROR_MESSAGE';
 export const GET_ALUMNI = 'GET_ALUMNI';
 export const GET_ALUMNI_SUCCESS = 'GET_ALUMNI_SUCCESS';
 export const GET_ALUMNI_FAILURE = 'GET_ALUMNI_FAILURE';
@@ -22,6 +23,7 @@ export interface TAlumniState {
   alumniArray: TAlumnus[];
   majorTable: TMajorTableEntry[];
   lastSyncedAt: string | null;
+  contactVisible: boolean;
 }
 
 const initialState: TAlumniState = {
@@ -36,11 +38,19 @@ const initialState: TAlumniState = {
   loadHistory: {},
   alumniArray: [],
   majorTable: [],
-  lastSyncedAt: null
+  lastSyncedAt: null,
+  contactVisible: true
 };
 
 export default (state = initialState, action: any): TAlumniState => {
   switch (action.type) {
+    case CLEAR_GLOBAL_ERROR_MESSAGE:
+      return {
+        ...state,
+        globalErrorMessage: '',
+        globalErrorCode: 0,
+        globalErrorDate: null
+      };
     case GET_ALUMNI:
       return {
         ...state,
@@ -49,6 +59,9 @@ export default (state = initialState, action: any): TAlumniState => {
         getAlumniErrorMessage: ''
       };
     case GET_ALUMNI_SUCCESS:
+      // a response that lands after signing out would restore the previous session's alumni
+      if (!state.isGettingAlumni) return state;
+
       return {
         ...state,
         isGettingAlumni: false,
@@ -58,9 +71,13 @@ export default (state = initialState, action: any): TAlumniState => {
         },
         alumniArray: action.alumni,
         majorTable: action.majors,
-        lastSyncedAt: action.lastSyncedAt
+        lastSyncedAt: action.lastSyncedAt,
+        // only an explicit false hides contact details, so an older backend without the flag changes nothing
+        contactVisible: action.contactVisible !== false
       };
     case GET_ALUMNI_FAILURE:
+      if (!state.isGettingAlumni) return state;
+
       return {
         ...state,
         isGettingAlumni: false,
