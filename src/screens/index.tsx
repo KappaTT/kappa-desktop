@@ -1,3 +1,4 @@
+import AlumniScreen from './AlumniScreen';
 import ChapterSettingsScreen from './ChapterSettingsScreen';
 import CoursesScreen from './CoursesScreen';
 import DirectoryScreen from './DirectoryScreen';
@@ -10,6 +11,7 @@ import ProfileScreen from './ProfileScreen';
 import VotingManagementScreen from './VotingManagementScreen';
 
 export {
+  AlumniScreen,
   ChapterSettingsScreen,
   CoursesScreen,
   DirectoryScreen,

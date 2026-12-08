@@ -12,6 +12,7 @@ import { createStackNavigator } from '@react-navigation/stack';
 
 import { theme } from '@constants';
 import {
+  AlumniScreen,
   CoursesScreen,
   DirectoryScreen,
   EditCandidatesScreen,
@@ -29,6 +30,7 @@ const MessagesStack = createStackNavigator();
 const EventsStack = createStackNavigator();
 const DirectoryStack = createStackNavigator();
 const CoursesStack = createStackNavigator();
+const AlumniStack = createStackNavigator();
 const EditCandidatesStack = createStackNavigator();
 const VotingManagementStack = createStackNavigator();
 const ProfileStack = createStackNavigator();
@@ -62,6 +64,14 @@ const CoursesStackNavigator = () => {
     <CoursesStack.Navigator screenOptions={{ headerShown: false }}>
       <CoursesStack.Screen name="Courses" component={CoursesScreen} />
     </CoursesStack.Navigator>
+  );
+};
+
+const AlumniStackNavigator = () => {
+  return (
+    <AlumniStack.Navigator screenOptions={{ headerShown: false }}>
+      <AlumniStack.Screen name="Alumni" component={AlumniScreen} />
+    </AlumniStack.Navigator>
   );
 };
 
@@ -132,6 +142,7 @@ const LinkingArray: { routeName: string; link: string }[] = [
   { routeName: 'Events', link: 'events' },
   { routeName: 'Directory', link: 'directory' },
   { routeName: 'Courses', link: 'courses' },
+  { routeName: 'Alumni', link: 'alumni' },
   { routeName: 'Messages', link: 'messages' },
   { routeName: 'Profile', link: 'profile' },
   { routeName: 'Edit Candidates', link: 'edit-candidates' },
@@ -157,6 +168,7 @@ const AppNavigator = () => {
         <Tab.Screen name="Events" component={EventsStackNavigator} />
         <Tab.Screen name="Directory" component={DirectoryStackNavigator} />
         <Tab.Screen name="Courses" component={CoursesStackNavigator} />
+        <Tab.Screen name="Alumni" component={AlumniStackNavigator} />
         <Tab.Screen name="Messages" component={MessagesStackNavigator} />
         <Tab.Screen name="Profile" component={ProfileStackNavigator} />
         <Tab.Screen name="Edit Candidates" component={EditCandidatesNavigator} />
